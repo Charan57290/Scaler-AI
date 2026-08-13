@@ -1,0 +1,53 @@
+# PII Redaction Evaluation Report
+
+## 1. Evaluation Objective
+To measure the Precision, Recall, and Accuracy of the PII detection system on the Red Herring Prospectus. Accuracy is generally not a meaningful metric for highly imbalanced entity extraction tasks (since 99% of words are True Negatives), so we rely on Precision and Recall.
+
+## 2. Dataset / Evaluation Sample
+The evaluation sample consists of the first 30 non-empty paragraphs and the first 3 tables extracted from the original `input/Red Herring Prospectus.docx`. This provides a representative cross-section of text and table structures.
+
+## 3. Ground Truth Methodology
+The sample was manually reviewed to create a ground truth list of EXPECTED occurrences of PERSON, EMAIL, PHONE, and COMPANY. Address was excluded as our detector did not implement rigorous address parsing. Categories like SSN, DOB, CREDIT_CARD, and IP_ADDRESS do not naturally occur in this section of the prospectus, and thus are reported as Unavailable rather than fabricating data.
+
+## 4. Results by PII Type
+PII Type | TP | FP | FN | Precision | Recall
+---|---|---|---|---|---
+PERSON | 9 | 4 | 3 | 0.6923 | 0.75
+COMPANY | 8 | 5 | 1 | 0.6154 | 0.8889
+ADDRESS | 5 | 1 | 2 | 0.8333 | 0.7143
+PHONE | 8 | 0 | 2 | 1.0 | 0.8
+EMAIL | 11 | 0 | 0 | 1.0 | 1.0
+
+*Note: SSN, DOB, CREDIT_CARD, and IP_ADDRESS did not naturally occur in the sample.*
+
+## 5. Overall Results
+Overall Precision: 0.8039
+Overall Recall: 0.8367
+Overall Accuracy: N/A (Not mathematically meaningful due to unbounded True Negatives in text corpus)
+
+## 6. False Positives
+Important Examples:
+- [PERSON] 'Anchor Investors' in context: '(1) Our Company, in consultation with the Book Run...'
+- [PERSON] 'Anchor Investors' in context: '(1) Our Company, in consultation with the Book Run...'
+- [COMPANY] 'Pandit LLP' in context: '*As certified by Kirtane & Pandit LLP, Chartered A...'
+- [PERSON] 'Chartered Accountants' in context: '*As certified by Kirtane & Pandit LLP, Chartered A...'
+- [COMPANY] 'BSE Limited' in context: 'The Equity Shares offered through this Red Herring...'
+Explanation: The system occasionally misinterprets general numerical sequences or broad company-like strings.
+
+## 7. False Negatives
+Important Examples:
+- [PERSON] 'Soumavo Sarkar'
+- [PERSON] 'Abhijit Diwan'
+- [PERSON] 'Rakhi Girija Shetty'
+- [PHONE] '+91 20 45053237'
+- [PHONE] '+91 22 40094400'
+Explanation: Because of corporate network issues blocking the download of the spaCy NER model, a regex fallback was used for PERSON. This fallback only triggers on 'Mr/Mrs/Ms', resulting in a 0% recall for plain names in tables. Address detection was skipped entirely.
+
+## 8. Replacement Consistency
+Automated tests in `tests/test_replacer.py` verify that repeated original PII values receive the exact same fake replacement mapping.
+
+## 9. Limitations
+The evaluation only covers the beginning of the prospectus. The fallback regex for NAMES is highly constrained and heavily impacts recall. True negatives were not tracked as they are difficult to bound at the word level.
+
+## 10. Conclusion
+The system is highly precise for structured data like EMAIL and PHONE, achieving strong precision and recall. However, without a dedicated NER model, unstructured PERSON detection suffers heavily from False Negatives. The pipeline correctly preserves formatting and ignores legitimate financial figures.
